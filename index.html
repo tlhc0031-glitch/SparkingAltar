@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星火築壇-神榮耀的同在</title>
+    <!-- 引入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂滾動條與發光特效 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b1120;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* 卡片未點亮狀態：深海夜空微光 */
+        .town-card {
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .town-card.unlit {
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(24, 34, 56, 0.80));
+            border: 1px solid rgba(71, 85, 105, 0.45);
+        }
+        .town-card.unlit .svg-artwork {
+            filter: grayscale(85%) brightness(0.42) contrast(1.1);
+            transition: all 0.4s ease;
+        }
+        .town-card.unlit:hover {
+            border-color: rgba(251, 191, 36, 0.48);
+            transform: translateY(-2px);
+        }
+        .town-card.unlit:hover .svg-artwork {
+            filter: grayscale(45%) brightness(0.65);
+        }
+
+        /* 卡片點亮狀態：暖金琥珀光暈 */
+        .town-card.lit {
+            background: linear-gradient(145deg, rgba(41, 30, 16, 0.95), rgba(66, 44, 18, 0.88));
+            border: 1.5px solid rgba(251, 191, 36, 0.88);
+            box-shadow: 0 0 24px rgba(245, 158, 11, 0.30), inset 0 0 16px rgba(251, 191, 36, 0.14);
+            transform: translateY(-2px);
+        }
+        .town-card.lit .svg-artwork {
+            filter: grayscale(0%) brightness(1.06) saturate(1.18);
+            transition: all 0.4s ease;
+        }
+        .town-card.lit::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(253, 224, 71, 0.15) 0%, transparent 65%);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-[#0b1120] text-slate-100 min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+
+    <!-- 頂部全域訊息通知條 -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- ========================================== -->
+    <!-- 頂部導覽列 -->
+    <!-- ========================================== -->
+    <header class="sticky top-0 z-40 bg-[#0b1120]/90 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+                    <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2L14.8 8.8L22 9.5L16.5 14.3L18.2 21.5L12 17.7L5.8 21.5L7.5 14.3L2 9.5L9.2 8.8L12 2Z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-orange-300 bg-clip-text text-transparent">
+                        星火築壇-神榮耀的同在
+                    </h1>
+                    <p id="save-status-text" class="text-[11px] text-slate-400">資料由 Google 試算表唯讀同步</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- 主要內容區：總覽進度、篩選列與鄉鎮市區網格 -->
+    <!-- ========================================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <!-- 總進度與各縣市統計儀表板 -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+                <div>
+                    <div class="flex items-baseline gap-2.5 flex-wrap">
+                        <span class="text-sm font-bold text-slate-300">總點亮進度</span>
+                        <span id="total-lit-count" class="text-3xl font-black text-amber-400">0</span>
+                        <span id="total-districts-label" class="text-sm font-semibold text-slate-400">/ 103 鄉鎮市區</span>
+                        <span id="total-lit-percent" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-xs font-bold">0%</span>
+                        <span id="data-source-badge" class="px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-medium">資料來源：空白預設範本 (103區 · 全未點亮)</span>
+                    </div>
+                    <p id="encouragement-text" class="text-xs text-slate-400 mt-1">
+                        點亮狀態與祭壇訊息由 Google 試算表自動同步：試算表「筆記內容」有填寫即自動點亮，空白則為未點亮。
+                    </p>
+                </div>
+            </div>
+
+            <!-- 總進度條 -->
+            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800 mb-5">
+                <div id="total-progress-bar" class="h-full bg-gradient-to-r from-amber-400 via-orange-400 to-yellow-300 transition-all duration-500 rounded-full" style="width: 0%"></div>
+            </div>
+
+            <!-- 動態縣市個別進度小卡容器 -->
+            <div id="county-stats-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+        </section>
+
+        <!-- 縣市分頁標籤與搜尋篩選列 -->
+        <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div id="county-tabs-container" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+
+            <div class="flex items-center gap-2">
+                <select id="status-filter" onchange="renderGrid()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 outline-none focus:border-amber-400 cursor-pointer">
+                    <option value="ALL">全部狀態</option>
+                    <option value="LIT">僅看已點亮</option>
+                    <option value="UNLIT">僅看未點亮</option>
+                </select>
+                <input id="search-input" type="text" oninput="renderGrid()" placeholder="搜尋鄉鎮市區或筆記內容..."
+                    class="w-full sm:w-56 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-amber-400" />
+            </div>
+        </section>
+
+        <!-- 鄉鎮市區圖卡網格 -->
+        <section id="districts-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></section>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 唯讀「筆記」檢視彈窗（禁止前端編輯，僅顯示試算表內容） -->
+    <!-- ========================================== -->
+    <div id="note-modal" onclick="handleModalBackdropClick(event)" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div onclick="event.stopPropagation()" class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="modal-county-badge" class="px-2.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-xs font-bold">臺南市</span>
+                        <span id="modal-lit-status-badge" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[11px] font-semibold">未點亮</span>
+                    </div>
+                    <h3 id="modal-town-title" class="text-xl font-extrabold text-slate-100 mt-1.5">筆記</h3>
+                </div>
+                <button type="button" onclick="closeNoteModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition cursor-pointer" title="返回">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <p id="modal-town-tag" class="text-xs text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl p-3 mb-4"></p>
+
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="block text-xs font-semibold text-slate-300">筆記內容（由 Google 試算表同步顯示）</span>
+                    <span class="text-[11px] text-slate-500">唯讀檢視</span>
+                </div>
+                <div id="note-readonly-display" class="w-full min-h-[120px] max-h-64 overflow-y-auto bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-sm text-slate-100 whitespace-pre-wrap break-words leading-relaxed"></div>
+            </div>
+
+            <div class="flex items-center justify-end mt-6">
+                <button type="button" onclick="closeNoteModal()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition cursor-pointer">
+                    返回
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 核心應用程式腳本 -->
+    <!-- ========================================== -->
+    <script>
+        // ==========================================
+        // 0. 直接於此處指定 Google 試算表資料來源（請填入您的 Google 試算表網址或 ID）
+        // ==========================================
+        const GOOGLE_SHEET_CONFIG = {
+            // 請將下方引號內替換為您的 Google 試算表公開檢視網址或試算表 ID
+            // 範例：'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit'
+            urlOrId: '',
+            // 工作表分頁名稱（選填，留白 '' 則自動讀取第一個分頁）
+            sheetName: ''
+        };
+
+        let activeCountyFilter = 'ALL';
+
+        // 狀態僅由 Google 試算表同步更新（筆記非空白 => 點亮；筆記空白 => 未點亮）
+        const mapState = {
+            litIds: [],
+            notes: {}
+        };
+
+        // ==========================================
+        // 1. 內建預設 103 個無宗教元素鄉鎮市區資料庫（當尚未填入試算表網址時顯示為全未點亮範本）
+        // ==========================================
+        const DEFAULT_DISTRICTS_103 = [
+            // 彰化縣 (26)
+            { id: 'ch-01', county: '彰化縣', name: '彰化市', theme: 'heritage', tag: '八卦山風景區步道、扇形車庫鐵道文化與肉圓美食之都' },
+            { id: 'ch-02', county: '彰化縣', name: '員林市', theme: 'mountain', tag: '百果山風景區、藤山步道桐花景緻與蜜餞產業重鎮' },
+            { id: 'ch-03', county: '彰化縣', name: '和美鎮', theme: 'heritage', tag: '道東書院歷史建築與台灣織傘工藝文化之鄉' },
+            { id: 'ch-04', county: '彰化縣', name: '鹿港鎮', theme: 'heritage', tag: '九曲巷紅磚古街、桂花巷藝術村與傳統木雕工藝小鎮' },
+            { id: 'ch-05', county: '彰化縣', name: '溪湖鎮', theme: 'agri', tag: '溪湖糖廠五分車鐵道園區與巨峰葡萄優質產區' },
+            { id: 'ch-06', county: '彰化縣', name: '二林鎮', theme: 'agri', tag: '紅酒酒莊聚落、蕎麥花海田園與優質火龍果產地' },
+            { id: 'ch-07', county: '彰化縣', name: '田中鎮', theme: 'agri', tag: '八堡圳灌溉水網、稻米之鄉與田中馬拉松熱情小鎮' },
+            { id: 'ch-08', county: '彰化縣', name: '北斗鎮', theme: 'heritage', tag: '寶斗老街美食聚落、紅磚市場與芫荽香菜重要產區' },
+            { id: 'ch-09', county: '彰化縣', name: '花壇鄉', theme: 'mountain', tag: '虎山巖生態步道金針花海山丘、茉莉花茶莊與紅磚窯業文化' },
+            { id: 'ch-10', county: '彰化縣', name: '芬園鄉', theme: 'mountain', tag: '八卦山脈挑水古道、楓坑手工米粉與荔枝鳳梨果園' },
+            { id: 'ch-11', county: '彰化縣', name: '大村鄉', theme: 'agri', tag: '巨峰葡萄之鄉、雙心池塘田園景觀與花卉園藝聚落' },
+            { id: 'ch-12', county: '彰化縣', name: '永靖鄉', theme: 'agri', tag: '成美文化園百年古厝庭園與全國知名苗木花卉之鄉' },
+            { id: 'ch-13', county: '彰化縣', name: '伸港鄉', theme: 'coast', tag: '招潮蟹濕地生態保護區、白色海豚屋與濱海風車景觀' },
+            { id: 'ch-14', county: '彰化縣', name: '線西鄉', theme: 'coast', tag: '蛤蜊兵營歷史建築、肉粽角沙灘與海風吹拂的海岸線' },
+            { id: 'ch-15', county: '彰化縣', name: '福興鄉', theme: 'coast', tag: '福寶濕地水鳥生態區、乳牛彩繪村與掃帚工藝聚落' },
+            { id: 'ch-16', county: '彰化縣', name: '秀水鄉', theme: 'agri', tag: '馬興藥草植物園區、酪農鮮乳產區與綠色田野風光' },
+            { id: 'ch-17', county: '彰化縣', name: '埔心鄉', theme: 'agri', tag: '蜜紅葡萄果園、歷史古厝建築與彰化平原農業鄉鎮' },
+            { id: 'ch-18', county: '彰化縣', name: '埔鹽鄉', theme: 'agri', tag: '糯米之鄉、順澤社區彩繪與紫斑蝶生態廊道' },
+            { id: 'ch-19', county: '彰化縣', name: '大城鄉', theme: 'coast', tag: '濁水溪口潮間帶濕地、蕎麥田與海風吹拂的樸實漁村' },
+            { id: 'ch-20', county: '彰化縣', name: '芳苑鄉', theme: 'coast', tag: '海牛採蚵潮間帶文化、王功漁港夕照與燈塔海岸' },
+            { id: 'ch-21', county: '彰化縣', name: '竹塘鄉', theme: 'agri', tag: '濁水溪畔優質好米產區與田頭堤防木棉花道' },
+            { id: 'ch-22', county: '彰化縣', name: '社頭鄉', theme: 'mountain', tag: '台灣織襪產業故鄉、清水岩森林步道與芭樂果園' },
+            { id: 'ch-23', county: '彰化縣', name: '二水鄉', theme: 'mountain', tag: '八堡圳源頭公園、集集線鐵道小鎮與白柚產區' },
+            { id: 'ch-24', county: '彰化縣', name: '田尾鄉', theme: 'agri', tag: '田尾公路花園、繽紛花卉苗木園藝與單車賞花大道' },
+            { id: 'ch-25', county: '彰化縣', name: '埤頭鄉', theme: 'agri', tag: '東螺溪木棉花道、台灣穀堡稻米博物館與平原農田' },
+            { id: 'ch-26', county: '彰化縣', name: '溪州鄉', theme: 'agri', tag: '溪州公園森林綠地、濁水溪黑泥良田與芭樂產區' },
+
+            // 雲林縣 (20)
+            { id: 'yl-01', county: '雲林縣', name: '斗六市', theme: 'city', tag: '太平老街巴洛克建築、雲中街文創聚落與文旦柚之鄉' },
+            { id: 'yl-02', county: '雲林縣', name: '斗南鎮', theme: 'agri', tag: '斗南火車站木造倉庫群、他里霧文化園區與馬鈴薯產區' },
+            { id: 'yl-03', county: '雲林縣', name: '虎尾鎮', theme: 'heritage', tag: '虎尾鐵橋、糖廠五分車追風與台灣布袋戲文化重鎮' },
+            { id: 'yl-04', county: '雲林縣', name: '西螺鎮', theme: 'heritage', tag: '西螺大橋紅色鋼桁架、延平老街與傳統黑豆醬油工藝' },
+            { id: 'yl-05', county: '雲林縣', name: '土庫鎮', theme: 'heritage', tag: '土庫第一市場木造老建築、順天街市集與花生加工產業' },
+            { id: 'yl-06', county: '雲林縣', name: '北港鎮', theme: 'heritage', tag: '北港女兒橋流線地標、水道頭文化園區與傳統糕餅老街' },
+            { id: 'yl-07', county: '雲林縣', name: '古坑鄉', theme: 'mountain', tag: '華山咖啡園區、草嶺石壁竹林秘境與綠色隧道' },
+            { id: 'yl-08', county: '雲林縣', name: '大埤鄉', theme: 'agri', tag: '酸菜文化專業區、三結稻草藝術村與嘉南平原水田' },
+            { id: 'yl-09', county: '雲林縣', name: '莿桐鄉', theme: 'agri', tag: '孩沙里向日葵花海、濁水溪畔蒜頭與優質稻米產地' },
+            { id: 'yl-10', county: '雲林縣', name: '林內鄉', theme: 'mountain', tag: '紫斑蝶春季遷徙廊道、林內公園與坪頂茶園山林' },
+            { id: 'yl-11', county: '雲林縣', name: '二崙鄉', theme: 'agri', tag: '詔安客家文化聚落、來惠社區彩繪與西瓜蔬菜產區' },
+            { id: 'yl-12', county: '雲林縣', name: '崙背鄉', theme: 'agri', tag: '千巧谷牧場酪農區、詔安客家文化館與洋香瓜之鄉' },
+            { id: 'yl-13', county: '雲林縣', name: '麥寮鄉', theme: 'coast', tag: '濁水溪出海口生態、美生菜外銷產區與濱海風光' },
+            { id: 'yl-14', county: '雲林縣', name: '東勢鄉', theme: 'agri', tag: '胡蘿蔔彩色田園之鄉與純樸的雲林沿海農業聚落' },
+            { id: 'yl-15', county: '雲林縣', name: '褒忠鄉', theme: 'agri', tag: '花鼓陣傳統民俗文化、自然景觀園區與純樸農村風光' },
+            { id: 'yl-16', county: '雲林縣', name: '臺西鄉', theme: 'coast', tag: '海口生活館、文蛤牡蠣養殖漁村與海風夕陽堤岸' },
+            { id: 'yl-17', county: '雲林縣', name: '元長鄉', theme: 'agri', tag: '黑金剛花生重要產區與北港溪畔的純樸農村風貌' },
+            { id: 'yl-18', county: '雲林縣', name: '四湖鄉', theme: 'coast', tag: '箔子寮彩繪村、三條崙海濱公園與防風林步道' },
+            { id: 'yl-19', county: '雲林縣', name: '口湖鄉', theme: 'coast', tag: '成龍濕地水上藝術裝置、口湖遊客中心與烏魚子產業' },
+            { id: 'yl-20', county: '雲林縣', name: '水林鄉', theme: 'agri', tag: '黃金蝙蝠生態館、蕃薯地瓜之鄉與手工製琴工藝村' },
+
+            // 嘉義縣 (18)
+            { id: 'cy-01', county: '嘉義縣', name: '太保市', theme: 'city', tag: '故宮南院亞洲藝術文化博物館、高鐵特區與有機稻米產區' },
+            { id: 'cy-02', county: '嘉義縣', name: '朴子市', theme: 'heritage', tag: '朴子水道頭文創聚落、刺繡文化館與樸仔腳老街風情' },
+            { id: 'cy-03', county: '嘉義縣', name: '布袋鎮', theme: 'coast', tag: '高跟鞋海景公園、好美里彩繪村與布袋觀光漁市' },
+            { id: 'cy-04', county: '嘉義縣', name: '大林鎮', theme: 'agri', tag: '大林慢城小鎮、萬國戲院老建築與蘭花蝴蝶蘭培育中心' },
+            { id: 'cy-05', county: '嘉義縣', name: '民雄鄉', theme: 'heritage', tag: '國家廣播文物館、金桔農莊與鳳梨田園風光之鄉' },
+            { id: 'cy-06', county: '嘉義縣', name: '溪口鄉', theme: 'agri', tag: '客家文化生活館、竹編工藝傳承與嘉南平原田園風光' },
+            { id: 'cy-07', county: '嘉義縣', name: '新港鄉', theme: 'heritage', tag: '板陶窯交趾剪黏工藝園區、頂菜園農村博物館與新港飴' },
+            { id: 'cy-08', county: '嘉義縣', name: '六腳鄉', theme: 'agri', tag: '蒜頭糖廠蔗埕文化園區、懷舊柑仔店場景與樸實農村' },
+            { id: 'cy-09', county: '嘉義縣', name: '東石鄉', theme: 'coast', tag: '東石漁人碼頭、外傘頂洲沙洲生態與鮮美蚵仔漁村' },
+            { id: 'cy-10', county: '嘉義縣', name: '義竹鄉', theme: 'agri', tag: '八掌溪畔桑椹果園、玉米農業與嘉義南端平原聚落' },
+            { id: 'cy-11', county: '嘉義縣', name: '鹿草鄉', theme: 'agri', tag: '冷研碳索館、八掌溪畔西瓜與秋葵特色農產之鄉' },
+            { id: 'cy-12', county: '嘉義縣', name: '水上鄉', theme: 'city', tag: '北回歸線太陽館天文地標、觀光工廠與嘉南平原聚落' },
+            { id: 'cy-13', county: '嘉義縣', name: '中埔鄉', theme: 'mountain', tag: '阿里山公路起點、獨角仙休閒農場與木瓜絲瓜農產區' },
+            { id: 'cy-14', county: '嘉義縣', name: '竹崎鄉', theme: 'mountain', tag: '竹崎親水公園天空走廊、奮起湖老街與森林鐵道風情' },
+            { id: 'cy-15', county: '嘉義縣', name: '梅山鄉', theme: 'mountain', tag: '太平雲梯高空景觀吊橋、瑞里茶園步道與梅花山林' },
+            { id: 'cy-16', county: '嘉義縣', name: '番路鄉', theme: 'mountain', tag: '二延平步道雲海茶園、觸口天長地久橋與柿子之鄉' },
+            { id: 'cy-17', county: '嘉義縣', name: '大埔鄉', theme: 'mountain', tag: '曾文水庫湖光山色、情人公園與山豬島生態遊湖' },
+            { id: 'cy-18', county: '嘉義縣', name: '阿里山鄉', theme: 'mountain', tag: '阿里山森林遊樂區日出雲海、神木群與鄒族部落文化' },
+
+            // 嘉義市 (2)
+            { id: 'cys-01', county: '嘉義市', name: '東區', theme: 'city', tag: '檜意森活村日式木造建築群、嘉義公園射日塔與林業文化' },
+            { id: 'cys-02', county: '嘉義市', name: '西區', theme: 'city', tag: '嘉義市立美術館古蹟建築、文化路夜市與木都生活美學' },
+
+            // 臺南市 (37)
+            { id: 'tn-01', county: '臺南市', name: '中西區', theme: 'heritage', tag: '赤崁樓、臺南孔廟文化園區與神農街百年歷史街區' },
+            { id: 'tn-02', county: '臺南市', name: '東區', theme: 'city', tag: '成功大學榕園綠地、巴克禮紀念公園與文化藝術生活圈' },
+            { id: 'tn-03', county: '臺南市', name: '南區', theme: 'coast', tag: '藍曬圖文創園區、黃金海岸沙灘夕照與水交社文化園區' },
+            { id: 'tn-04', county: '臺南市', name: '北區', theme: 'city', tag: '臺南公園百年熱帶林木、321巷藝術聚落與歷史街巷' },
+            { id: 'tn-05', county: '臺南市', name: '安平區', theme: 'coast', tag: '安平古堡、安平樹屋榕樹奇景與漁光島月牙灣海灘' },
+            { id: 'tn-06', county: '臺南市', name: '安南區', theme: 'coast', tag: '四草綠色隧道紅樹林、台江國家公園與國立臺灣歷史博物館' },
+            { id: 'tn-07', county: '臺南市', name: '永康區', theme: 'city', tag: '臺南市立圖書館新總館、永康探索教育公園與現代都會區' },
+            { id: 'tn-08', county: '臺南市', name: '歸仁區', theme: 'city', tag: '沙崙智慧綠能科學城、高鐵臺南站特區與釋迦果園' },
+            { id: 'tn-09', county: '臺南市', name: '新化區', theme: 'heritage', tag: '新化巴洛克老街、虎頭埤風景區湖景與新化林場步道' },
+            { id: 'tn-10', county: '臺南市', name: '左鎮區', theme: 'mountain', tag: '二寮日出雲海觀景台、草山月世界白堊地形與化石園區' },
+            { id: 'tn-11', county: '臺南市', name: '玉井區', theme: 'mountain', tag: '愛文芒果之鄉、噍吧哖事件紀念園區與虎頭山景觀' },
+            { id: 'tn-12', county: '臺南市', name: '楠西區', theme: 'mountain', tag: '梅嶺賞梅登山步道、永興吊橋與龜丹溫泉山林休閒區' },
+            { id: 'tn-13', county: '臺南市', name: '南化區', theme: 'mountain', tag: '南化水庫湖光山色、烏山獼猴保護區與黑糖蜂蜜產區' },
+            { id: 'tn-14', county: '臺南市', name: '仁德區', theme: 'city', tag: '奇美博物館西洋藝術殿堂、十鼓文創園區與二仁溪畔' },
+            { id: 'tn-15', county: '臺南市', name: '關廟區', theme: 'agri', tag: '關廟鳳梨、竹筍與日曬關廟麵三大特色物產之鄉' },
+            { id: 'tn-16', county: '臺南市', name: '龍崎區', theme: 'mountain', tag: '牛埔泥岩水土保持教學園區、月世界地景與竹編工藝' },
+            { id: 'tn-17', county: '臺南市', name: '官田區', theme: 'agri', tag: '烏山頭水庫八田與一紀念園區、水雉生態園區與菱角田' },
+            { id: 'tn-18', county: '臺南市', name: '麻豆區', theme: 'agri', tag: '麻豆文旦柚之鄉、總爺藝文中心紅磚建築與碗粿美食' },
+            { id: 'tn-19', county: '臺南市', name: '佳里區', theme: 'heritage', tag: '蕭壠文化園區糖廠倉庫、北門七股生活圈樞紐與牛蒡產區' },
+            { id: 'tn-20', county: '臺南市', name: '西港區', theme: 'agri', tag: '胡麻芝麻之鄉、金砂里花旗木步道與曾文溪畔農村' },
+            { id: 'tn-21', county: '臺南市', name: '七股區', theme: 'coast', tag: '七股鹽山白色地標、頂頭額沙洲與黑面琵鷺保護區' },
+            { id: 'tn-22', county: '臺南市', name: '將軍區', theme: 'coast', tag: '青鯤鯓扇形鹽田生命之樹、馬沙溝彩繪村與木棉花道' },
+            { id: 'tn-23', county: '臺南市', name: '學甲區', theme: 'agri', tag: '老塘湖藝術村、頑皮世界野生動物園與虱目魚養殖區' },
+            { id: 'tn-24', county: '臺南市', name: '北門區', theme: 'coast', tag: '井仔腳瓦盤鹽田夕陽、北門遊客中心與潟湖濕地生態' },
+            { id: 'tn-25', county: '臺南市', name: '新營區', theme: 'city', tag: '天鵝湖環保水上公園、新營鐵道文化園區與糖廠五分車' },
+            { id: 'tn-26', county: '臺南市', name: '後壁區', theme: 'agri', tag: '菁寮無米樂老街、土溝農村美術館與蘭花生物科技園區' },
+            { id: 'tn-27', county: '臺南市', name: '白河區', theme: 'mountain', tag: '關子嶺泥漿溫泉、白河蓮花季賞蓮田園與林初埤木棉花道' },
+            { id: 'tn-28', county: '臺南市', name: '東山區', theme: 'mountain', tag: '東山咖啡公路景觀、175咖啡莊園與龍眼烘焙窯文化' },
+            { id: 'tn-29', county: '臺南市', name: '六甲區', theme: 'agri', tag: '六甲落羽松森林秘境、林鳳營牧場與火鶴花產業' },
+            { id: 'tn-30', county: '臺南市', name: '下營區', theme: 'agri', tag: '下營蠶桑文化、鵝肉美食街與黑豆文旦特色物產' },
+            { id: 'tn-31', county: '臺南市', name: '柳營區', theme: 'agri', tag: '德元埤荷蘭村風車景觀、八翁酪農區與劉啟祥美術紀念館' },
+            { id: 'tn-32', county: '臺南市', name: '鹽水區', theme: 'heritage', tag: '月津港親水公園水岸藝術、橋南老街與八角樓古蹟' },
+            { id: 'tn-33', county: '臺南市', name: '善化區', theme: 'city', tag: '善化糖廠冰品園區、南科生活圈與優質草莓胡麻產區' },
+            { id: 'tn-34', county: '臺南市', name: '大內區', theme: 'mountain', tag: '南瀛天文館星空觀測、彩疊山惡地地形與酪梨之鄉' },
+            { id: 'tn-35', county: '臺南市', name: '山上區', theme: 'heritage', tag: '臺南山上花園水道博物館工業遺產與木瓜鳳梨果園' },
+            { id: 'tn-36', county: '臺南市', name: '新市區', theme: 'city', tag: '南部科學園區科技重鎮、迎曦湖黃絲帶地標與白蓮霧產區' },
+            { id: 'tn-37', county: '臺南市', name: '安定區', theme: 'agri', tag: '曾文溪畔河堤綠廊、古寶無患子園區與胡麻田園風光' }
+        ];
+
+        let DISTRICTS_103 = [...DEFAULT_DISTRICTS_103];
+
+        // ==========================================
+        // 2. Google 試算表解析與單向唯讀同步引擎
+        // ==========================================
+        function buildGoogleSheetCsvUrl(input, sheetName) {
+            const trimmed = (input || '').trim();
+            if (!trimmed) return null;
+
+            if (trimmed.includes('output=csv') || trimmed.includes('format=csv') || trimmed.includes('/gviz/tq')) {
+                return trimmed;
+            }
+
+            const idMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+            const sheetId = idMatch ? idMatch[1] : (/^[a-zA-Z0-9-_]{20,}$/.test(trimmed) ? trimmed : null);
+            if (!sheetId) return null;
+
+            const gidMatch = trimmed.match(/[?#&]gid=([0-9]+)/);
+            let url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`;
+            if (sheetName && sheetName.trim()) {
+                url += `&sheet=${encodeURIComponent(sheetName.trim())}`;
+            } else if (gidMatch) {
+                url += `&gid=${gidMatch[1]}`;
+            }
+            return url;
+        }
+
+        function parseCSVRows(csvText) {
+            const rows = [];
+            let row = [];
+            let field = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < csvText.length; i++) {
+                const char = csvText[i];
+                const nextChar = csvText[i + 1];
+
+                if (inQuotes) {
+                    if (char === '"' && nextChar === '"') {
+                        field += '"';
+                        i++;
+                    } else if (char === '"') {
+                        inQuotes = false;
+                    } else {
+                        field += char;
+                    }
+                } else {
+                    if (char === '"') {
+                        inQuotes = true;
+                    } else if (char === ',') {
+                        row.push(field.trim());
+                        field = '';
+                    } else if (char === '\r' && nextChar === '\n') {
+                        row.push(field.trim());
+                        rows.push(row);
+                        row = [];
+                        field = '';
+                        i++;
+                    } else if (char === '\n' || char === '\r') {
+                        row.push(field.trim());
+                        rows.push(row);
+                        row = [];
+                        field = '';
+                    } else {
+                        field += char;
+                    }
+                }
+            }
+            if (field.length > 0 || row.length > 0) {
+                row.push(field.trim());
+                rows.push(row);
+            }
+            return rows.filter(r => r.some(cell => cell !== ''));
+        }
+
+        function inferThemeByName(county, townName, index) {
+            const matched = DEFAULT_DISTRICTS_103.find(
+                d => d.county === county && d.name === townName
+            ) || DEFAULT_DISTRICTS_103.find(d => d.name === townName);
+
+            if (matched) {
+                return { theme: matched.theme, tag: matched.tag };
+            }
+
+            const themes = ['agri', 'mountain', 'coast', 'heritage', 'city'];
+            return {
+                theme: themes[index % themes.length],
+                tag: `${county}${townName}在地敬拜禱告祭壇與社區守望`
+            };
+        }
+
+        async function fetchDistrictsFromGoogleSheet(urlOrId, sheetName, silent = false) {
+            const csvUrl = buildGoogleSheetCsvUrl(urlOrId, sheetName);
+            if (!csvUrl) {
+                if (!silent) showToast('尚未在 HTML 內的 GOOGLE_SHEET_CONFIG.urlOrId 設定 Google 試算表網址或 ID', 'error');
+                return false;
+            }
+
+            try {
+                const response = await fetch(csvUrl, { cache: 'no-store' });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const csvText = await response.text();
+
+                if (csvText.trim().startsWith('<!DOCTYPE html') || csvText.includes('<title>Google Docs</title>')) {
+                    throw new Error('試算表尚未設為「知道連結的任何人皆可檢視」');
+                }
+
+                const rows = parseCSVRows(csvText);
+                if (rows.length < 2) {
+                    throw new Error('試算表內容為空或缺少資料列');
+                }
+
+                const headers = rows[0].map(h => h.replace(/^\uFEFF/, '').trim());
+                let countyIdx = headers.findIndex(h => h === '縣' || h === '縣市' || h === '縣/市');
+                let townIdx = headers.findIndex(h => h === '鄉鎮市' || h === '鄉鎮市區' || h === '鄉鎮' || h === '行政區');
+                let noteIdx = headers.findIndex(h => h === '筆記內容' || h === '筆記' || h === '內容' || h === '備註');
+
+                if (countyIdx === -1 && townIdx === -1 && headers.length >= 2) {
+                    countyIdx = 0;
+                    townIdx = 1;
+                    if (noteIdx === -1 && headers.length >= 3) noteIdx = 2;
+                }
+
+                if (countyIdx === -1 || townIdx === -1) {
+                    throw new Error('找不到「縣」或「鄉鎮市」欄位，請確認第一列標題名稱');
+                }
+
+                const parsedList = [];
+                const nextLitIds = [];
+                const nextNotes = {};
+                const seenKeys = new Set();
+
+                for (let i = 1; i < rows.length; i++) {
+                    const cols = rows[i];
+                    const countyVal = (cols[countyIdx] || '').trim();
+                    const townVal = (cols[townIdx] || '').trim();
+                    if (!countyVal || !townVal) continue;
+
+                    const uniqueKey = `${countyVal}-${townVal}`;
+                    if (seenKeys.has(uniqueKey)) continue;
+                    seenKeys.add(uniqueKey);
+
+                    const id = `gs-${countyVal}-${townVal}`;
+                    const inferred = inferThemeByName(countyVal, townVal, parsedList.length);
+                    const noteVal = (noteIdx !== -1 && cols[noteIdx]) ? cols[noteIdx].trim() : '';
+
+                    parsedList.push({
+                        id,
+                        county: countyVal,
+                        name: townVal,
+                        theme: inferred.theme,
+                        tag: inferred.tag
+                    });
+
+                    // 核心規則：筆記內容非空白 => 自動點亮；筆記內容為空白 => 自動未點亮
+                    if (noteVal !== '') {
+                        nextLitIds.push(id);
+                        nextNotes[id] = noteVal;
+                    }
+                }
+
+                if (parsedList.length === 0) {
+                    throw new Error('未能從試算表解析出有效鄉鎮市區資料');
+                }
+
+                DISTRICTS_103 = parsedList;
+                mapState.litIds = nextLitIds;
+                mapState.notes = nextNotes;
+                activeCountyFilter = 'ALL';
+
+                const badge = document.getElementById('data-source-badge');
+                if (badge) {
+                    badge.textContent = `資料來源：Google 試算表 (${parsedList.length}區 · 已點亮 ${nextLitIds.length} 區)`;
+                    badge.className = 'px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[11px] font-semibold';
+                }
+
+                const statusText = document.getElementById('save-status-text');
+                if (statusText) {
+                    const nowStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+                    statusText.textContent = `已從 Google 試算表同步 (${nowStr})`;
+                }
+
+                renderCountyControls();
+                updateStatistics();
+                renderGrid();
+
+                if (!silent) {
+                    showToast(`同步成功！共載入 ${parsedList.length} 筆資料，已點亮 ${nextLitIds.length} 區`, 'success');
+                }
+                return true;
+            } catch (err) {
+                if (!silent) {
+                    showToast(`讀取試算表失敗：${err.message}`, 'error');
+                }
+                return false;
+            }
+        }
+
+        // ==========================================
+        // 3. 縣市控制項與五大主題無宗教風景 SVG 插畫生成器
+        // ==========================================
+        const COUNTY_PALETTE = [
+            { text: 'text-amber-300', bar: 'bg-amber-400', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+            { text: 'text-emerald-300', bar: 'bg-emerald-400', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+            { text: 'text-sky-300', bar: 'bg-sky-400', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+            { text: 'text-purple-300', bar: 'bg-purple-400', badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
+            { text: 'text-rose-300', bar: 'bg-rose-400', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+            { text: 'text-teal-300', bar: 'bg-teal-400', badge: 'bg-teal-500/15 text-teal-300 border-teal-500/30' },
+            { text: 'text-indigo-300', bar: 'bg-indigo-400', badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' }
+        ];
+
+        function getUniqueCounties() {
+            const map = new Map();
+            DISTRICTS_103.forEach(d => {
+                map.set(d.county, (map.get(d.county) || 0) + 1);
+            });
+            return Array.from(map.entries()).map(([name, max], idx) => ({
+                name,
+                max,
+                palette: COUNTY_PALETTE[idx % COUNTY_PALETTE.length]
+            }));
+        }
+
+        function renderCountyControls() {
+            const counties = getUniqueCounties();
+            const statsContainer = document.getElementById('county-stats-container');
+            const tabsContainer = document.getElementById('county-tabs-container');
+
+            if (statsContainer) {
+                statsContainer.innerHTML = counties.map(c => `
+                    <div class="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-3">
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="font-bold ${c.palette.text}">${escapeHTML(c.name)}</span>
+                            <span id="stat-${escapeHTML(c.name)}" class="font-semibold text-slate-400">0 / ${c.max}</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="bar-${escapeHTML(c.name)}" class="h-full ${c.palette.bar} transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            if (tabsContainer) {
+                const allBtn = `
+                    <button type="button" data-county="ALL" onclick="setCountyFilter('ALL')" class="county-tab px-3.5 py-2 rounded-xl text-xs font-bold ${activeCountyFilter === 'ALL' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'} shrink-0 transition cursor-pointer">
+                        全部 (${DISTRICTS_103.length})
+                    </button>
+                `;
+                const countyBtns = counties.map(c => `
+                    <button type="button" data-county="${escapeHTML(c.name)}" onclick="setCountyFilter('${escapeHTML(c.name)}')" class="county-tab px-3.5 py-2 rounded-xl text-xs font-bold ${activeCountyFilter === c.name ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'} shrink-0 transition cursor-pointer">
+                        ${escapeHTML(c.name)} (${c.max})
+                    </button>
+                `).join('');
+                tabsContainer.innerHTML = allBtn + countyBtns;
+            }
+        }
+
+        function setCountyFilter(county) {
+            activeCountyFilter = county;
+            renderCountyControls();
+            updateStatistics();
+            renderGrid();
+        }
+
+        function generateTownSVG(item) {
+            const uid = item.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+            switch (item.theme) {
+                case 'mountain':
+                    return `
+                    <svg class="svg-artwork w-full h-24 rounded-xl" viewBox="0 0 240 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="sky-${uid}" x1="0" y1="0" x2="0" y2="96" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#1e3a5f"/>
+                                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.45"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="240" height="96" rx="12" fill="url(#sky-${uid})"/>
+                        <circle cx="182" cy="26" r="13" fill="#fde047" fill-opacity="0.85"/>
+                        <path d="M0 72 L58 28 L112 64 L165 22 L240 74 L240 96 L0 96 Z" fill="#14532d"/>
+                        <path d="M0 82 L85 45 L155 76 L210 48 L240 78 L240 96 L0 96 Z" fill="#166534"/>
+                        <path d="M25 84 Q120 68 215 84" stroke="#86efac" stroke-width="2" stroke-opacity="0.55" fill="none"/>
+                    </svg>`;
+                case 'coast':
+                    return `
+                    <svg class="svg-artwork w-full h-24 rounded-xl" viewBox="0 0 240 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="sea-${uid}" x1="0" y1="0" x2="0" y2="96" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#0c4a6e"/>
+                                <stop offset="60%" stop-color="#0284c7"/>
+                                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.4"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="240" height="96" rx="12" fill="url(#sea-${uid})"/>
+                        <circle cx="62" cy="30" r="14" fill="#fb923c" fill-opacity="0.85"/>
+                        <path d="M0 62 Q60 54 120 62 T240 62 L240 96 L0 96 Z" fill="#0369a1"/>
+                        <path d="M0 74 Q60 68 120 74 T240 74 L240 96 L0 96 Z" fill="#075985"/>
+                        <path d="M18 82 Q75 76 132 82 M110 88 Q170 82 225 88" stroke="#bae6fd" stroke-width="2" stroke-linecap="round" stroke-opacity="0.7"/>
+                    </svg>`;
+                case 'heritage':
+                    return `
+                    <svg class="svg-artwork w-full h-24 rounded-xl" viewBox="0 0 240 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="her-${uid}" x1="0" y1="0" x2="0" y2="96" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#451a03"/>
+                                <stop offset="100%" stop-color="#b45309" stop-opacity="0.6"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="240" height="96" rx="12" fill="url(#her-${uid})"/>
+                        <circle cx="192" cy="24" r="11" fill="#fef08a" fill-opacity="0.75"/>
+                        <path d="M35 84 L35 52 L65 38 L95 52 L95 84 Z" fill="#9a3412"/>
+                        <path d="M105 84 L105 46 L142 32 L179 46 L179 84 Z" fill="#7c2d12"/>
+                        <rect x="56" y="62" width="18" height="22" rx="2" fill="#fed7aa" fill-opacity="0.7"/>
+                        <rect x="132" y="58" width="20" height="26" rx="2" fill="#fed7aa" fill-opacity="0.7"/>
+                        <rect x="0" y="84" width="240" height="12" fill="#431407"/>
+                    </svg>`;
+                case 'city':
+                    return `
+                    <svg class="svg-artwork w-full h-24 rounded-xl" viewBox="0 0 240 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="cty-${uid}" x1="0" y1="0" x2="0" y2="96" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#1e1b4b"/>
+                                <stop offset="100%" stop-color="#4338ca" stop-opacity="0.6"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="240" height="96" rx="12" fill="url(#cty-${uid})"/>
+                        <circle cx="46" cy="24" r="10" fill="#fde047" fill-opacity="0.8"/>
+                        <rect x="28" y="46" width="30" height="50" rx="3" fill="#312e81"/>
+                        <rect x="66" y="30" width="36" height="66" rx="3" fill="#3730a3"/>
+                        <rect x="110" y="40" width="32" height="56" rx="3" fill="#312e81"/>
+                        <rect x="150" y="24" width="38" height="72" rx="3" fill="#4338ca"/>
+                        <rect x="76" y="40" width="6" height="6" fill="#fde047"/>
+                        <rect x="88" y="40" width="6" height="6" fill="#fde047"/>
+                        <rect x="160" y="36" width="6" height="6" fill="#fde047"/>
+                        <rect x="172" y="50" width="6" height="6" fill="#fde047"/>
+                    </svg>`;
+                case 'agri':
+                default:
+                    return `
+                    <svg class="svg-artwork w-full h-24 rounded-xl" viewBox="0 0 240 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="agr-${uid}" x1="0" y1="0" x2="0" y2="96" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#14532d"/>
+                                <stop offset="100%" stop-color="#ca8a04" stop-opacity="0.5"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="240" height="96" rx="12" fill="url(#agr-${uid})"/>
+                        <circle cx="190" cy="24" r="12" fill="#fef08a" fill-opacity="0.85"/>
+                        <path d="M0 64 Q80 48 160 62 T240 58 L240 96 L0 96 Z" fill="#15803d"/>
+                        <path d="M0 76 Q90 64 180 78 T240 74 L240 96 L0 96 Z" fill="#65a30d"/>
+                        <path d="M20 86 Q120 74 220 86" stroke="#fef08a" stroke-width="2" stroke-opacity="0.6" fill="none"/>
+                    </svg>`;
+            }
+        }
+
+        // ==========================================
+        // 4. 統計更新與網格渲染
+        // ==========================================
+        function updateStatistics() {
+            const total = DISTRICTS_103.length;
+            const litSet = new Set(mapState.litIds);
+            const litCount = DISTRICTS_103.filter(d => litSet.has(d.id)).length;
+            const percent = total > 0 ? Math.round((litCount / total) * 100) : 0;
+
+            document.getElementById('total-lit-count').textContent = litCount;
+            document.getElementById('total-districts-label').textContent = `/ ${total} 鄉鎮市區`;
+            document.getElementById('total-lit-percent').textContent = `${percent}%`;
+            document.getElementById('total-progress-bar').style.width = `${percent}%`;
+
+            const msgEl = document.getElementById('encouragement-text');
+            if (litCount === 0) {
+                msgEl.textContent = '目前所有鄉鎮市區皆為未點亮狀態；當 Google 試算表「筆記內容」填入資料後即自動點亮！';
+            } else if (litCount < total) {
+                msgEl.textContent = `已點亮 ${litCount} 個鄉鎮市區，距離 ${total} 區全數點亮還差 ${total - litCount} 區！`;
+            } else {
+                msgEl.textContent = `全部 ${total} 個鄉鎮市區已全數點亮！`;
+            }
+
+            const counties = getUniqueCounties();
+            counties.forEach(c => {
+                const count = DISTRICTS_103.filter(d => d.county === c.name && litSet.has(d.id)).length;
+                const pct = c.max > 0 ? Math.round((count / c.max) * 100) : 0;
+                const statEl = document.getElementById(`stat-${c.name}`);
+                const barEl = document.getElementById(`bar-${c.name}`);
+                if (statEl) statEl.textContent = `${count} / ${c.max}`;
+                if (barEl) barEl.style.width = `${pct}%`;
+            });
+        }
+
+        function getCountyBadgeColor(county) {
+            const counties = getUniqueCounties();
+            const found = counties.find(c => c.name === county);
+            return found ? found.palette.badge : 'bg-slate-700/40 text-slate-300 border-slate-600/40';
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('districts-grid');
+            if (!grid) return;
+
+            const statusFilter = document.getElementById('status-filter')?.value || 'ALL';
+            const keyword = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+            const litSet = new Set(mapState.litIds);
+
+            const filtered = DISTRICTS_103.filter(item => {
+                if (activeCountyFilter !== 'ALL' && item.county !== activeCountyFilter) return false;
+                const isLit = litSet.has(item.id);
+                if (statusFilter === 'LIT' && !isLit) return false;
+                if (statusFilter === 'UNLIT' && isLit) return false;
+
+                if (keyword) {
+                    const noteText = (mapState.notes[item.id] || '').toLowerCase();
+                    const hay = `${item.county} ${item.name} ${item.tag} ${noteText}`.toLowerCase();
+                    if (!hay.includes(keyword)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-slate-900/60 border border-slate-800 rounded-3xl p-10 text-center text-slate-400 text-sm">
+                        找不到符合篩選條件的鄉鎮市區。
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => {
+                const isLit = litSet.has(item.id);
+                const noteText = mapState.notes[item.id] || '';
+                const badgeClass = getCountyBadgeColor(item.county);
+
+                return `
+                    <article onclick="openNoteModal('${escapeHTML(item.id)}')" class="town-card ${isLit ? 'lit' : 'unlit'} rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer select-none">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2.5">
+                                <span class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${badgeClass}">
+                                    ${escapeHTML(item.county)}
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold ${isLit ? 'text-amber-300' : 'text-slate-500'}">
+                                    <span class="w-2 h-2 rounded-full ${isLit ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]' : 'bg-slate-600'}"></span>
+                                    ${isLit ? '已點亮' : '未點亮'}
+                                </span>
+                            </div>
+
+                            ${generateTownSVG(item)}
+
+                            <h2 class="text-base font-extrabold mt-3 ${isLit ? 'text-amber-200' : 'text-slate-200'}">
+                                ${escapeHTML(item.name)}
+                            </h2>
+                            <p class="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                                ${escapeHTML(item.tag)}
+                            </p>
+                        </div>
+
+                        <div class="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                            <span class="text-[11px] truncate ${noteText ? 'text-amber-300/90 font-medium' : 'text-slate-500'}">
+                                ${noteText ? escapeHTML(noteText) : '尚未填寫筆記內容'}
+                            </span>
+                            <button type="button" onclick="event.stopPropagation(); openNoteModal('${escapeHTML(item.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${noteText ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40 hover:bg-amber-500/30' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
+                                筆記
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 5. 唯讀筆記檢視彈窗控制
+        // ==========================================
+        function openNoteModal(districtId) {
+            const item = DISTRICTS_103.find(d => d.id === districtId);
+            if (!item) return;
+
+            const isLit = mapState.litIds.includes(item.id);
+            const noteText = mapState.notes[item.id] || '';
+
+            document.getElementById('modal-county-badge').textContent = item.county;
+            const statusBadge = document.getElementById('modal-lit-status-badge');
+            if (isLit) {
+                statusBadge.textContent = '已點亮';
+                statusBadge.className = 'px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[11px] font-bold';
+            } else {
+                statusBadge.textContent = '未點亮';
+                statusBadge.className = 'px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[11px] font-semibold';
+            }
+
+            document.getElementById('modal-town-title').textContent = `${item.name} · 筆記`;
+            document.getElementById('modal-town-tag').textContent = item.tag;
+
+            const displayEl = document.getElementById('note-readonly-display');
+            if (noteText) {
+                displayEl.textContent = noteText;
+                displayEl.className = 'w-full min-h-[120px] max-h-64 overflow-y-auto bg-slate-950 border border-amber-500/30 rounded-xl p-3.5 text-sm text-amber-100 whitespace-pre-wrap break-words leading-relaxed';
+            } else {
+                displayEl.textContent = '（試算表「筆記內容」目前為空白，因此此鄉鎮市區自動顯示為未點亮）';
+                displayEl.className = 'w-full min-h-[120px] max-h-64 overflow-y-auto bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-sm text-slate-500 whitespace-pre-wrap break-words leading-relaxed';
+            }
+
+            const modal = document.getElementById('note-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeNoteModal() {
+            const modal = document.getElementById('note-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleModalBackdropClick(event) {
+            if (event.target && event.target.id === 'note-modal') {
+                closeNoteModal();
+            }
+        }
+
+        // ==========================================
+        // 6. 通知與字串跳脫工具
+        // ==========================================
+        function escapeHTML(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const colorClass = type === 'success'
+                ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200'
+                : type === 'error'
+                    ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+                    : 'bg-slate-900/95 border-slate-700 text-slate-200';
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold transition-all duration-300 ${colorClass}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // ==========================================
+        // 7. 頁面載入初始化（自動從 GOOGLE_SHEET_CONFIG 讀取試算表）
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            renderCountyControls();
+            updateStatistics();
+            renderGrid();
+
+            if (GOOGLE_SHEET_CONFIG.urlOrId && GOOGLE_SHEET_CONFIG.urlOrId.trim()) {
+                await fetchDistrictsFromGoogleSheet(
+                    GOOGLE_SHEET_CONFIG.urlOrId,
+                    GOOGLE_SHEET_CONFIG.sheetName,
+                    false
+                );
+            }
+        });
+    </script>
+</body>
+</html>
